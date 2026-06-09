@@ -1,7 +1,18 @@
 import React from 'react';
 import { FaTimes, FaTrash, FaExclamationTriangle } from 'react-icons/fa';
+import { toastUtils } from '../utils/toast';
 
 const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, itemName, itemType = 'item' }) => {
+  const handleConfirm = async () => {
+    try {
+      await onConfirm();
+      onClose();
+    } catch (err) {
+      console.error('Error deleting:', err);
+      toastUtils.error('Failed to delete');
+    }
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -41,7 +52,7 @@ const DeleteConfirmModal = ({ isOpen, onClose, onConfirm, itemName, itemType = '
         {/* Actions */}
         <div className="flex gap-3 p-6 pt-0">
           <button
-            onClick={onConfirm}
+            onClick={handleConfirm}
             className="flex-1 bg-red-600 text-white py-3 rounded-lg font-semibold hover:bg-red-700 transition flex items-center justify-center gap-2"
           >
             <FaTrash /> Delete

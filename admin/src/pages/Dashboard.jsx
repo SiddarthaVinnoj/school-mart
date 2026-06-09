@@ -1,48 +1,131 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { FaShoppingCart, FaUsers, FaBox, FaRupeeSign, FaArrowUp, FaArrowDown } from 'react-icons/fa';
+import { getDashboardStats, getRecentOrders } from '../api/dashboardApi';
+import { getProducts } from '../api/productApi';
+import { toastUtils } from '../utils/toast';
+
+const DEFAULT_IMAGE_PLACEHOLDER = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgdmlld0JveD0iMCAwIDUwIDUwIj48cmVjdCB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIGZpbGw9IiNFNUU3RUIiLz48dGV4dCB4PSIyNSIgeT0iMjgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgSGVsdmV0aWNhLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmaWxsPSIjOThBMzVBIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbGluZT0ibWlkZGxlIj5JTUw8L3RleHQ+PC9zdmc+';
 
 const Dashboard = () => {
-  const stats = [
-    { title: 'Total Revenue', value: '₹2,45,890', change: '+12.5%', isPositive: true, icon: FaRupeeSign, color: 'blue' },
-    { title: 'Total Orders', value: '1,234', change: '+8.2%', isPositive: true, icon: FaShoppingCart, color: 'green' },
-    { title: 'Total Products', value: '456', change: '-2.4%', isPositive: false, icon: FaBox, color: 'purple' },
-    { title: 'Total Customers', value: '892', change: '+15.3%', isPositive: true, icon: FaUsers, color: 'orange' },
-  ];
+  const [statsData, setStatsData] = useState(null);
+  const [recentOrders, setRecentOrders] = useState([]);
+  const [topProducts, setTopProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const recentOrders = [
-    { id: '#ORD-001', customer: 'Rahul Sharma', product: 'Mathematics Textbook', amount: '₹899', status: 'Delivered', date: '2024-01-15', image: 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=50&h=50&fit=crop' },
-    { id: '#ORD-002', customer: 'Priya Patel', product: 'School Bag', amount: '₹1,299', status: 'Pending', date: '2024-01-15', image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=50&h=50&fit=crop' },
-    { id: '#ORD-003', customer: 'Amit Kumar', product: 'Art Supplies Set', amount: '₹1,599', status: 'Processing', date: '2024-01-14', image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=50&h=50&fit=crop' },
-    { id: '#ORD-004', customer: 'Sneha Reddy', product: 'Study Guide', amount: '₹2,199', status: 'Delivered', date: '2024-01-14', image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=50&h=50&fit=crop' },
-    { id: '#ORD-005', customer: 'Vikram Singh', product: 'Notebook Set', amount: '₹499', status: 'Cancelled', date: '2024-01-13', image: 'https://images.unsplash.com/photo-1517842645767-c639042777db?w=50&h=50&fit=crop' },
-  ];
+  useEffect(() => {
+    fetchDashboardData();
+  }, []);
 
-  const topProducts = [
-    { name: 'Mathematics Textbook', sales: 234, revenue: '₹52,890', image: 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=50&h=50&fit=crop' },
-    { name: 'School Bag Premium', sales: 189, revenue: '₹48,230', image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=50&h=50&fit=crop' },
-    { name: 'Art Supplies Kit', sales: 156, revenue: '₹38,900', image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=50&h=50&fit=crop' },
-    { name: 'Study Guide Set', sales: 142, revenue: '₹35,600', image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=50&h=50&fit=crop' },
-  ];
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true);
+      const [statsRes, ordersRes, productsRes] = await Promise.all([
+        getDashboardStats(),
+        getRecentOrders(),
+        getProducts(),
+      ]);
 
-  const getStatusColor = (status) => {
-    switch (status) {
-      case 'Delivered': return 'bg-green-100 text-green-800';
-      case 'Processing': return 'bg-blue-100 text-blue-800';
-      case 'Pending': return 'bg-yellow-100 text-yellow-800';
-      case 'Cancelled': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      setStatsData(statsRes.data);
+      setRecentOrders(ordersRes.data);
+      setTopProducts(
+        productsRes.data
+          .slice()
+          .sort((a, b) => (b.stock || 0) - (a.stock || 0))
+          .slice(0, 4)
+      );
+      setError(null);
+    } catch (err) {
+      console.error('Error loading dashboard data:', err);
+      const errorMsg = err.response?.data?.message || 'Unable to load dashboard data.';
+      setError(errorMsg);
+      toastUtils.error(errorMsg);
+    } finally {
+      setLoading(false);
     }
   };
 
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'Delivered':
+        return 'bg-green-100 text-green-800';
+      case 'Processing':
+        return 'bg-blue-100 text-blue-800';
+      case 'Placed':
+      case 'Pending':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'Cancelled':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-6 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="text-gray-600 mt-4">Loading dashboard data...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 bg-gray-50 min-h-screen">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+          {error}
+        </div>
+      </div>
+    );
+  }
+
+  const stats = statsData
+    ? [
+        {
+          title: 'Total Revenue',
+          value: `₹${statsData.totalRevenue?.toLocaleString() || 0}`,
+          change: '+',
+          isPositive: true,
+          icon: FaRupeeSign,
+          color: 'blue',
+        },
+        {
+          title: 'Total Orders',
+          value: statsData.totalOrders || 0,
+          change: '+',
+          isPositive: true,
+          icon: FaShoppingCart,
+          color: 'green',
+        },
+        {
+          title: 'Total Products',
+          value: statsData.totalProducts || 0,
+          change: '+',
+          isPositive: true,
+          icon: FaBox,
+          color: 'purple',
+        },
+        {
+          title: 'Total Customers',
+          value: statsData.totalUsers || 0,
+          change: '+',
+          isPositive: true,
+          icon: FaUsers,
+          color: 'orange',
+        },
+      ]
+    : [];
+
   return (
     <div className="p-6 bg-gray-50 min-h-screen">
-      {/* Page Title */}
       <div className="mb-6">
         <h1 className="text-3xl font-bold text-gray-800">Dashboard</h1>
         <p className="text-gray-600 mt-1">Welcome back! Here's what's happening today.</p>
       </div>
 
-      {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
         {stats.map((stat, index) => (
           <div key={index} className="bg-white rounded-xl shadow-md p-6 hover:shadow-lg transition">
@@ -62,7 +145,6 @@ const Dashboard = () => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent Orders */}
         <div className="lg:col-span-2 bg-white rounded-xl shadow-md p-6">
           <h2 className="text-xl font-bold text-gray-800 mb-4">Recent Orders</h2>
           <div className="overflow-x-auto">
@@ -78,19 +160,23 @@ const Dashboard = () => {
               </thead>
               <tbody>
                 {recentOrders.map((order) => (
-                  <tr key={order.id} className="border-b border-gray-100 hover:bg-gray-50">
-                    <td className="py-3 px-2 text-sm font-medium text-gray-800">{order.id}</td>
-                    <td className="py-3 px-2 text-sm text-gray-600">{order.customer}</td>
+                  <tr key={order._id} className="border-b border-gray-100 hover:bg-gray-50">
+                    <td className="py-3 px-2 text-sm font-medium text-gray-800">{`#${order._id.slice(-6).toUpperCase()}`}</td>
+                    <td className="py-3 px-2 text-sm text-gray-600">{order.user?.name || 'User'}</td>
                     <td className="py-3 px-2">
                       <div className="flex items-center gap-2">
-                        <img src={order.image} alt={order.product} className="w-8 h-8 rounded object-cover" />
-                        <span className="text-sm text-gray-600">{order.product}</span>
+                        <img
+                          src={order.items?.[0]?.product?.images?.[0] || DEFAULT_IMAGE_PLACEHOLDER}
+                          alt={order.items?.[0]?.product?.name || 'Product'}
+                          className="w-8 h-8 rounded object-cover"
+                        />
+                        <span className="text-sm text-gray-600">{order.items?.[0]?.product?.name || 'N/A'}</span>
                       </div>
                     </td>
-                    <td className="py-3 px-2 text-sm font-semibold text-gray-800">{order.amount}</td>
+                    <td className="py-3 px-2 text-sm font-semibold text-gray-800">₹{order.totalAmount}</td>
                     <td className="py-3 px-2">
-                      <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(order.status)}`}>
-                        {order.status}
+                      <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(order.orderStatus)}`}>
+                        {order.orderStatus}
                       </span>
                     </td>
                   </tr>
@@ -100,20 +186,23 @@ const Dashboard = () => {
           </div>
         </div>
 
-        {/* Top Products */}
         <div className="bg-white rounded-xl shadow-md p-6">
           <h2 className="text-xl font-bold text-gray-800 mb-4">Top Products</h2>
           <div className="space-y-4">
-            {topProducts.map((product, index) => (
-              <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
+            {topProducts.map((product) => (
+              <div key={product._id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition">
                 <div className="flex items-center gap-3 flex-1">
-                  <img src={product.image} alt={product.name} className="w-12 h-12 rounded-lg object-cover" />
+                  <img
+                    src={product.images?.[0] || DEFAULT_IMAGE_PLACEHOLDER}
+                    alt={product.name}
+                    className="w-12 h-12 rounded-lg object-cover"
+                  />
                   <div>
                     <p className="text-sm font-semibold text-gray-800">{product.name}</p>
-                    <p className="text-xs text-gray-500 mt-1">{product.sales} sales</p>
+                    <p className="text-xs text-gray-500 mt-1">Stock: {product.stock}</p>
                   </div>
                 </div>
-                <p className="text-sm font-bold text-blue-600">{product.revenue}</p>
+                <p className="text-sm font-bold text-blue-600">₹{product.price}</p>
               </div>
             ))}
           </div>

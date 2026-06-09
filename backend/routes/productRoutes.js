@@ -20,6 +20,10 @@ const admin = require(
   "../middleware/admin"
 );
 
+const upload = require(
+  "../middleware/upload"
+);
+
 router.get("/", getProducts);
 
 router.get("/:id", getProduct);
@@ -28,6 +32,7 @@ router.post(
   "/",
   protect,
   admin,
+  upload.array("images", 5),
   createProduct
 );
 
@@ -35,6 +40,7 @@ router.put(
   "/:id",
   protect,
   admin,
+  upload.array("images", 5),
   updateProduct
 );
 

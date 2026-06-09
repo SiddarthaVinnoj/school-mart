@@ -1,28 +1,43 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FaEye, FaDownload, FaFilter } from 'react-icons/fa';
 import OrderModal from '../components/OrderModal';
+import { getAllOrders } from '../api/orderApi';
+import { toastUtils } from '../utils/toast';
+
+const DEFAULT_IMAGE_PLACEHOLDER = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgdmlld0JveD0iMCAwIDUwIDUwIj48cmVjdCB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIGZpbGw9IiNFNUU3RUIiLz48dGV4dCB4PSIyNSIgeT0iMjgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgSGVsdmV0aWNhLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmaWxsPSIjOThBMzVBIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbmVzPSJtaWRkbGUiPklNTTwvdGV4dD48L3N2Zz4=';
 
 const Orders = () => {
   const [statusFilter, setStatusFilter] = useState('All');
   const [showOrderModal, setShowOrderModal] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const [orders, setOrders] = useState([
-    { id: '#ORD-001', customer: 'Rahul Sharma', email: 'rahul@example.com', product: 'Mathematics Textbook', quantity: 2, amount: 1798, status: 'Delivered', date: '2024-01-15', payment: 'Paid', image: 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=50&h=50&fit=crop' },
-    { id: '#ORD-002', customer: 'Priya Patel', email: 'priya@example.com', product: 'School Bag', quantity: 1, amount: 1299, status: 'Pending', date: '2024-01-15', payment: 'Pending', image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=50&h=50&fit=crop' },
-    { id: '#ORD-003', customer: 'Amit Kumar', email: 'amit@example.com', product: 'Art Supplies Set', quantity: 1, amount: 1599, status: 'Processing', date: '2024-01-14', payment: 'Paid', image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=50&h=50&fit=crop' },
-    { id: '#ORD-004', customer: 'Sneha Reddy', email: 'sneha@example.com', product: 'Study Guide', quantity: 3, amount: 6597, status: 'Delivered', date: '2024-01-14', payment: 'Paid', image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=50&h=50&fit=crop' },
-    { id: '#ORD-005', customer: 'Vikram Singh', email: 'vikram@example.com', product: 'Notebook Set', quantity: 5, amount: 2495, status: 'Cancelled', date: '2024-01-13', payment: 'Refunded', image: 'https://images.unsplash.com/photo-1517842645767-c639042777db?w=50&h=50&fit=crop' },
-    { id: '#ORD-006', customer: 'Anjali Gupta', email: 'anjali@example.com', product: 'Geometry Box', quantity: 2, amount: 598, status: 'Processing', date: '2024-01-13', payment: 'Paid', image: 'https://images.unsplash.com/photo-1596464716127-f2a82984de30?w=50&h=50&fit=crop' },
-    { id: '#ORD-007', customer: 'Rohan Mehta', email: 'rohan@example.com', product: 'English Grammar', quantity: 1, amount: 599, status: 'Shipped', date: '2024-01-12', payment: 'Paid', image: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=50&h=50&fit=crop' },
-    { id: '#ORD-008', customer: 'Kavya Iyer', email: 'kavya@example.com', product: 'Drawing Notebook', quantity: 4, amount: 796, status: 'Delivered', date: '2024-01-12', payment: 'Paid', image: 'https://images.unsplash.com/photo-1517842645767-c639042777db?w=50&h=50&fit=crop' },
-  ]);
+  useEffect(() => {
+    fetchOrders();
+  }, []);
 
-  const statuses = ['All', 'Pending', 'Processing', 'Shipped', 'Delivered', 'Cancelled'];
+  const fetchOrders = async () => {
+    try {
+      setLoading(true);
+      const { data } = await getAllOrders();
+      setOrders(data);
+      setError(null);
+    } catch (err) {
+      console.error('Error loading orders:', err);
+      const errorMsg = err.response?.data?.message || 'Unable to load orders.';
+      setError(errorMsg);
+      toastUtils.error(errorMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const filteredOrders = statusFilter === 'All' 
-    ? orders 
-    : orders.filter(order => order.status === statusFilter);
+  const filteredOrders =
+    statusFilter === 'All'
+      ? orders
+      : orders.filter((order) => order.orderStatus === statusFilter);
 
   const handleViewOrder = (order) => {
     setSelectedOrder(order);
@@ -30,32 +45,58 @@ const Orders = () => {
   };
 
   const handleUpdateOrder = (updatedOrder) => {
-    setOrders(orders.map(o => o.id === updatedOrder.id ? updatedOrder : o));
+    setOrders((prevOrders) =>
+      prevOrders.map((order) =>
+        order._id === updatedOrder._id ? updatedOrder : order
+      )
+    );
   };
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'Delivered': return 'bg-green-100 text-green-800';
-      case 'Shipped': return 'bg-blue-100 text-blue-800';
-      case 'Processing': return 'bg-yellow-100 text-yellow-800';
-      case 'Pending': return 'bg-orange-100 text-orange-800';
-      case 'Cancelled': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'Delivered':
+        return 'bg-green-100 text-green-800';
+      case 'Shipped':
+        return 'bg-blue-100 text-blue-800';
+      case 'Processing':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'Placed':
+      case 'Pending':
+        return 'bg-orange-100 text-orange-800';
+      case 'Cancelled':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
     }
   };
 
   const getPaymentColor = (payment) => {
     switch (payment) {
-      case 'Paid': return 'bg-green-100 text-green-800';
-      case 'Pending': return 'bg-yellow-100 text-yellow-800';
-      case 'Refunded': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'Paid':
+        return 'bg-green-100 text-green-800';
+      case 'Pending':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'Failed':
+      case 'Refunded':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
     }
   };
 
+  if (loading) {
+    return (
+      <div className="p-6 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="text-gray-600 mt-4">Loading orders...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 bg-gray-50 min-h-screen">
-      {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
         <div>
           <h1 className="text-3xl font-bold text-gray-800">Orders</h1>
@@ -66,10 +107,12 @@ const Orders = () => {
         </button>
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-        {statuses.map(status => {
-          const count = status === 'All' ? orders.length : orders.filter(o => o.status === status).length;
+        {['All', 'Placed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((status) => {
+          const count =
+            status === 'All'
+              ? orders.length
+              : orders.filter((order) => order.orderStatus === status).length;
           return (
             <div key={status} className="bg-white rounded-lg shadow-md p-4 text-center">
               <p className="text-2xl font-bold text-gray-800">{count}</p>
@@ -79,12 +122,11 @@ const Orders = () => {
         })}
       </div>
 
-      {/* Filter */}
       <div className="bg-white rounded-xl shadow-md p-4 mb-6">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
           <FaFilter className="text-gray-400" />
           <div className="flex gap-2 flex-wrap">
-            {statuses.map(status => (
+            {['All', 'Placed', 'Processing', 'Shipped', 'Delivered', 'Cancelled'].map((status) => (
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
@@ -101,7 +143,12 @@ const Orders = () => {
         </div>
       </div>
 
-      {/* Orders Table */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
+          {error}
+        </div>
+      )}
+
       <div className="bg-white rounded-xl shadow-md overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -120,33 +167,37 @@ const Orders = () => {
             </thead>
             <tbody>
               {filteredOrders.map((order) => (
-                <tr key={order.id} className="border-b border-gray-100 hover:bg-gray-50 transition">
-                  <td className="py-4 px-4 text-sm font-semibold text-blue-600">{order.id}</td>
+                <tr key={order._id} className="border-b border-gray-100 hover:bg-gray-50 transition">
+                  <td className="py-4 px-4 text-sm font-semibold text-blue-600">{`#${order._id.slice(-8).toUpperCase()}`}</td>
                   <td className="py-4 px-4">
-                    <p className="text-sm font-medium text-gray-800">{order.customer}</p>
-                    <p className="text-xs text-gray-500">{order.email}</p>
+                    <p className="text-sm font-medium text-gray-800">{order.user?.name || 'Unknown'}</p>
+                    <p className="text-xs text-gray-500">{order.user?.email || 'No email'}</p>
                   </td>
                   <td className="py-4 px-4">
                     <div className="flex items-center gap-2">
-                      <img src={order.image} alt={order.product} className="w-10 h-10 rounded object-cover" />
-                      <span className="text-sm text-gray-600">{order.product}</span>
+                      <img
+                        src={order.items?.[0]?.product?.images?.[0] || DEFAULT_IMAGE_PLACEHOLDER}
+                        alt={order.items?.[0]?.product?.name || 'Product'}
+                        className="w-10 h-10 rounded object-cover"
+                      />
+                      <span className="text-sm text-gray-600">{order.items?.[0]?.product?.name || 'N/A'}</span>
                     </div>
                   </td>
-                  <td className="py-4 px-4 text-sm text-gray-600">{order.quantity}</td>
-                  <td className="py-4 px-4 text-sm font-semibold text-gray-800">₹{order.amount}</td>
+                  <td className="py-4 px-4 text-sm text-gray-600">{order.items?.[0]?.quantity || 0}</td>
+                  <td className="py-4 px-4 text-sm font-semibold text-gray-800">₹{order.totalAmount}</td>
                   <td className="py-4 px-4">
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getPaymentColor(order.payment)}`}>
-                      {order.payment}
+                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getPaymentColor(order.paymentStatus)}`}>
+                      {order.paymentStatus}
                     </span>
                   </td>
                   <td className="py-4 px-4">
-                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(order.status)}`}>
-                      {order.status}
+                    <span className={`px-3 py-1 rounded-full text-xs font-semibold ${getStatusColor(order.orderStatus)}`}>
+                      {order.orderStatus}
                     </span>
                   </td>
-                  <td className="py-4 px-4 text-sm text-gray-600">{order.date}</td>
+                  <td className="py-4 px-4 text-sm text-gray-600">{new Date(order.createdAt).toLocaleDateString()}</td>
                   <td className="py-4 px-4">
-                    <button 
+                    <button
                       onClick={() => handleViewOrder(order)}
                       className="text-blue-600 hover:text-blue-800 transition"
                     >
@@ -160,7 +211,6 @@ const Orders = () => {
         </div>
       </div>
 
-      {/* Order Modal */}
       <OrderModal
         isOpen={showOrderModal}
         onClose={() => setShowOrderModal(false)}

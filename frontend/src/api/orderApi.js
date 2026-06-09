@@ -5,3 +5,9 @@ export const createOrder = (data) =>
 
 export const getMyOrders = () =>
   API.get("/orders/my-orders");
+
+export const getAllOrders = () =>
+  API.get("/orders");
+
+export const updateOrderStatus = (id, status) =>
+  API.put(`/orders/${id}/status`, { status });

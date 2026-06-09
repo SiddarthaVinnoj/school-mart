@@ -31,17 +31,28 @@ const protect = async (
           decoded.id
         ).select("-password");
 
+      if (!req.user) {
+        return res.status(401).json({
+          success: false,
+          message: "Not authorized, user not found"
+        });
+      }
+
       next();
+      return;
     } catch (error) {
-      res.status(401).json({
-        message: "Not authorized"
+      console.error('Token verification error:', error.message);
+      return res.status(401).json({
+        success: false,
+        message: "Not authorized, invalid token"
       });
     }
   }
 
   if (!token) {
-    res.status(401).json({
-      message: "No token"
+    return res.status(401).json({
+      success: false,
+      message: "No token provided"
     });
   }
 };

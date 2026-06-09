@@ -1,4 +1,6 @@
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
 import { CartProvider } from './context/CartContext';
 import { AuthProvider } from "./context/AuthContext";
 import Login from "./pages/Login";
@@ -9,10 +11,8 @@ import ScrollToTop from './components/ScrollToTop';
 import Home from './pages/Home';
 import About from './pages/About';
 import Contact from './pages/Contact';
-import Books from './pages/Books';
-import Materials from './pages/Materials';
-import Supplies from './pages/Supplies';
-import Bags from './pages/Bags';
+import ShopCategory from './pages/ShopCategory';
+import SearchResults from './pages/SearchResults';
 import Checkout from './pages/Checkout';
 import Payment from './pages/Payment';
 import OrderSuccess from './pages/OrderSuccess';
@@ -23,6 +23,17 @@ function App() {
     <CartProvider>
       <Router>
         <ScrollToTop />
+        <ToastContainer
+          position="top-right"
+          autoClose={3000}
+          hideProgressBar={false}
+          newestOnTop={true}
+          closeOnClick
+          rtl={false}
+          pauseOnFocusLoss
+          draggable
+          pauseOnHover
+        />
         <div className="flex flex-col min-h-screen">
           <Navbar />
           <main className="flex-grow">
@@ -30,10 +41,10 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
-              <Route path="/books" element={<Books />} />
-              <Route path="/materials" element={<Materials />} />
-              <Route path="/supplies" element={<Supplies />} />
-              <Route path="/bags" element={<Bags />} />
+              <Route path="/signup" element={<Register />} />
+              {/* Dynamic category routes */}
+              <Route path="/search" element={<SearchResults />} />
+              <Route path="/:categorySlug" element={<ShopCategory />} />
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
               <Route path="/checkout" element={<Checkout />} />

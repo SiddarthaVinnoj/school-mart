@@ -14,6 +14,14 @@ exports.registerUser = async (req, res) => {
       phone
     } = req.body;
 
+    // Validate required fields
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: "Name, email, and password are required"
+      });
+    }
+
     const userExists =
       await User.findOne({ email });
 
@@ -27,17 +35,24 @@ exports.registerUser = async (req, res) => {
     const hashedPassword =
       await bcrypt.hash(password, 10);
 
+    // All admin panel registrations create admin users
     const user = await User.create({
       name,
       email,
       password: hashedPassword,
-      phone
+      phone: phone || '',
+      role: 'admin'
     });
 
     res.status(201).json({
       success: true,
       token: generateToken(user._id),
-      user
+      user: {
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+      }
     });
   } catch (error) {
     res.status(500).json({

@@ -6,6 +6,8 @@ import QuickViewModal from '../components/QuickViewModal';
 import ImageWithSkeleton from '../components/ImageWithSkeleton';
 import { getProducts } from '../api/productApi';
 
+const DEFAULT_IMAGE_PLACEHOLDER = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgdmlld0JveD0iMCAwIDUwIDUwIj48cmVjdCB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIGZpbGw9IiNFNUU3RUIiLz48dGV4dCB4PSIyNSIgeT0iMjgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgSGVsdmV0aWNhLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmaWxsPSIjOThBMzVBIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbmFzZT0ibWlkZGxlIj5JTUw8L3RleHQ+PC9zdmc+';
+
 const Books = () => {
   const [hoveredId, setHoveredId] = useState(null);
   const [selectedFilter, setSelectedFilter] = useState('All');
@@ -88,7 +90,7 @@ const Books = () => {
                 <ImageWithSkeleton
                   src={
                     book.images?.[0] ||
-                    'https://picsum.photos/400/500'
+                    DEFAULT_IMAGE_PLACEHOLDER
                   }
                   alt={book.name}
                   className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700"

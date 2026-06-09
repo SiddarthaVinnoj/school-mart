@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { FaShoppingCart, FaUser, FaMapMarkerAlt, FaPhone, FaEnvelope } from 'react-icons/fa';
 import ImageWithSkeleton from '../components/ImageWithSkeleton';
-import { createOrder } from "../api/orderApi";
 
 const Checkout = () => {
   const navigate = useNavigate();
@@ -27,32 +26,16 @@ const Checkout = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async (e) => {
-  e.preventDefault();
+  const handleSubmit = (e) => {
+    e.preventDefault();
 
-  try {
-    await createOrder({
-      shippingAddress: {
-        fullName: formData.fullName,
-        phone: formData.phone,
-        address: formData.address,
-        city: formData.city,
-        state: formData.state,
-        pincode: formData.pincode,
+    navigate('/payment', {
+      state: {
+        formData,
+        total,
       },
-      paymentMethod: "COD",
     });
-
-    navigate("/order-success");
-  } catch (error) {
-    console.log(error);
-
-    alert(
-      error.response?.data?.message ||
-      "Order creation failed"
-    );
-  }
-};
+  };
 
   if (cartItems.length === 0) {
     return (
@@ -197,21 +180,32 @@ const Checkout = () => {
               <h2 className="text-2xl font-bold mb-6">Order Summary</h2>
               
               <div className="space-y-4 mb-6 max-h-64 overflow-y-auto">
-                {cartItems.map((item) => (
-                  <div key={item.id} className="flex space-x-3">
-                    <ImageWithSkeleton 
-                      src={item.image} 
-                      alt={item.name}
-                      className="w-16 h-16 object-cover rounded-lg"
-                      skeletonClassName="w-16 h-16 rounded-lg"
-                    />
-                    <div className="flex-1">
-                      <h4 className="font-semibold text-sm text-gray-800">{item.name}</h4>
-                      <p className="text-sm text-gray-600">Qty: {item.quantity}</p>
-                      <p className="text-blue-600 font-bold">₹{item.price}</p>
+                {cartItems.map((item) => {
+                  const imageSrc =
+                    item.product?.images?.[0] ||
+                    item.product?.image ||
+                    item.images?.[0] ||
+                    item.image ||
+                    '';
+                  const title = item.product?.name || item.name || 'Product';
+                  const price = item.product?.price || item.price || 0;
+
+                  return (
+                    <div key={item.id || item._id} className="flex space-x-3">
+                      <ImageWithSkeleton 
+                        src={imageSrc} 
+                        alt={title}
+                        wrapperClassName="w-16 h-16 rounded-lg"
+                        className="object-cover"
+                        skeletonClassName="w-16 h-16 rounded-lg"
+                      />
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-sm text-gray-800">{title}</h4>
+                        <p className="text-sm text-gray-600">Qty: {item.quantity}</p>
+                        <p className="text-blue-600 font-bold">₹{price}</p>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )})}
               </div>
 
               <div className="border-t pt-4 space-y-3">

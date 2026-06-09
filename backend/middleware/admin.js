@@ -9,7 +9,8 @@ const admin = (
   ) {
     next();
   } else {
-    res.status(403).json({
+    return res.status(403).json({
+      success: false,
       message:
         "Admin access required"
     });

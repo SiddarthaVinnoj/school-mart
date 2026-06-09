@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FaPlus, FaEdit, FaTrash, FaSearch, FaFilter, FaBook, FaShoppingBag, FaPaintBrush, FaClipboard, FaImage } from 'react-icons/fa';
 import ProductModal from '../components/ProductModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
+import { getProducts, deleteProduct } from '../api/productApi';
+import { getCategories } from '../api/categoryApi';
+import { toastUtils } from '../utils/toast';
 
 const Products = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -10,23 +13,45 @@ const Products = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [modalMode, setModalMode] = useState('add');
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState(['All']);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const [products, setProducts] = useState([
-    { id: 1, name: 'Mathematics Textbook Class 10', category: 'Books', price: 899, stock: 45, status: 'Active', image: 'https://images.unsplash.com/photo-1509228468518-180dd4864904?w=400&h=500&fit=crop', rating: 4.8, reviews: 124 },
-    { id: 2, name: 'Premium School Bag', category: 'Bags', price: 1299, stock: 23, status: 'Active', image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?w=400&h=500&fit=crop', rating: 4.7, reviews: 89 },
-    { id: 3, name: 'Art Supplies Complete Kit', category: 'Supplies', price: 1599, stock: 12, status: 'Active', image: 'https://images.unsplash.com/photo-1513364776144-60967b0f800f?w=400&h=500&fit=crop', rating: 4.9, reviews: 156 },
-    { id: 4, name: 'Science Study Guide', category: 'Materials', price: 2199, stock: 0, status: 'Out of Stock', image: 'https://images.unsplash.com/photo-1532012197267-da84d127e765?w=400&h=500&fit=crop', rating: 4.6, reviews: 78 },
-    { id: 5, name: 'Geometry Box Set', category: 'Supplies', price: 299, stock: 67, status: 'Active', image: 'https://images.unsplash.com/photo-1596464716127-f2a82984de30?w=400&h=500&fit=crop', rating: 4.5, reviews: 92 },
-    { id: 6, name: 'English Grammar Book', category: 'Books', price: 599, stock: 34, status: 'Active', image: 'https://images.unsplash.com/photo-1544947950-fa07a98d237f?w=400&h=500&fit=crop', rating: 4.8, reviews: 145 },
-    { id: 7, name: 'Water Bottle & Lunch Box', category: 'Bags', price: 799, stock: 28, status: 'Active', image: 'https://images.unsplash.com/photo-1602143407151-7111542de6e8?w=400&h=500&fit=crop', rating: 4.6, reviews: 67 },
-    { id: 8, name: 'Drawing Notebook A4', category: 'Supplies', price: 199, stock: 89, status: 'Active', image: 'https://images.unsplash.com/photo-1517842645767-c639042777db?w=400&h=500&fit=crop', rating: 4.7, reviews: 112 },
-  ]);
+  // Fetch products and categories on mount
+  useEffect(() => {
+    fetchData();
+  }, []);
 
-  const categories = ['All', 'Books', 'Bags', 'Supplies', 'Materials'];
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [productsRes, categoriesRes] = await Promise.all([
+        getProducts(),
+        getCategories()
+      ]);
+      
+      setProducts(productsRes.data);
+      const categoryNames = categoriesRes.data.map(cat => cat.name || cat._id);
+      setCategories(['All', ...categoryNames]);
+      setError(null);
+    } catch (err) {
+      console.error('Error fetching data:', err);
+      setError(err.response?.data?.message || 'Failed to load data');
+      toastUtils.error(err.response?.data?.message || 'Failed to load data');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const filteredProducts = products.filter(product => {
+    const categoryName = product.category
+      ? (typeof product.category === 'object'
+          ? product.category.name || product.category._id
+          : product.category)
+      : 'Unknown';
     const matchesSearch = product.name.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCategory = selectedCategory === 'All' || product.category === selectedCategory;
+    const matchesCategory = selectedCategory === 'All' || categoryName === selectedCategory;
     return matchesSearch && matchesCategory;
   });
 
@@ -57,23 +82,41 @@ const Products = () => {
     setShowDeleteModal(true);
   };
 
-  const handleSaveProduct = (productData) => {
-    if (modalMode === 'add') {
-      setProducts([...products, { ...productData, status: productData.stock > 0 ? 'Active' : 'Out of Stock' }]);
-    } else {
-      setProducts(products.map(p => 
-        p.id === productData.id 
-          ? { ...productData, status: productData.stock > 0 ? 'Active' : 'Out of Stock' }
-          : p
-      ));
+  const handleSaveProduct = async (productData) => {
+    try {
+      await fetchData(); // Refresh the products list
+      toastUtils.changesSaved();
+      setShowProductModal(false);
+    } catch (err) {
+      console.error('Error saving product:', err);
+      toastUtils.error(err.response?.data?.message || 'Failed to save product');
     }
   };
 
-  const handleConfirmDelete = () => {
-    setProducts(products.filter(p => p.id !== selectedProduct.id));
-    setShowDeleteModal(false);
-    setSelectedProduct(null);
+  const handleConfirmDelete = async () => {
+    try {
+      await deleteProduct(selectedProduct._id);
+      setProducts(products.filter(p => p._id !== selectedProduct._id));
+      toastUtils.productDeleted();
+      setShowDeleteModal(false);
+      setSelectedProduct(null);
+    } catch (err) {
+      console.error('Error deleting product:', err);
+      toastUtils.productDeleteFailed();
+      setError(err.response?.data?.message || 'Failed to delete product');
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="p-6 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="text-gray-600 mt-4">Loading products...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 bg-gray-50 min-h-screen">
@@ -90,6 +133,12 @@ const Products = () => {
           <FaPlus /> Add Product
         </button>
       </div>
+
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
+          {error}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="bg-white rounded-xl shadow-md p-4 mb-6">
@@ -124,39 +173,46 @@ const Products = () => {
 
       {/* Products Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {filteredProducts.map(product => (
-          <div key={product.id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition overflow-hidden">
-            {/* Product Image */}
-            <div className="bg-gradient-to-br from-blue-100 to-purple-100 h-48 flex items-center justify-center relative overflow-hidden">
-              {product.image ? (
-                <img 
-                  src={product.image} 
-                  alt={product.name} 
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    e.target.style.display = 'none';
-                    e.target.nextSibling.style.display = 'flex';
-                  }}
-                />
-              ) : null}
-              <div className="absolute inset-0 flex items-center justify-center" style={{ display: product.image ? 'none' : 'flex' }}>
-                {getCategoryIcon(product.category)}
-              </div>
-            </div>
+        {filteredProducts.map(product => {
+          const categoryName = product.category
+            ? (typeof product.category === 'object'
+                ? product.category.name || product.category._id
+                : product.category)
+            : 'Unknown';
 
-            {/* Product Info */}
-            <div className="p-4">
-              <div className="flex items-start justify-between mb-2">
-                <h3 className="font-semibold text-gray-800 text-sm line-clamp-2">{product.name}</h3>
+          return (
+            <div key={product._id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition overflow-hidden">
+              {/* Product Image */}
+              <div className="bg-gradient-to-br from-blue-100 to-purple-100 h-48 flex items-center justify-center relative overflow-hidden">
+                {product.images && product.images[0] ? (
+                  <img 
+                    src={product.images[0]} 
+                    alt={product.name} 
+                    className="w-full h-full object-cover"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                      e.target.nextSibling.style.display = 'flex';
+                    }}
+                  />
+                ) : null}
+                <div className="absolute inset-0 flex items-center justify-center" style={{ display: (product.images && product.images[0]) ? 'none' : 'flex' }}>
+                  {getCategoryIcon(categoryName)}
+                </div>
               </div>
-              <p className="text-xs text-gray-500 mb-2">{product.category}</p>
+
+              {/* Product Info */}
+              <div className="p-4">
+                <div className="flex items-start justify-between mb-2">
+                  <h3 className="font-semibold text-gray-800 text-sm line-clamp-2">{product.name}</h3>
+                </div>
+                <p className="text-xs text-gray-500 mb-2">{categoryName}</p>
               
               <div className="flex items-center justify-between mb-3">
                 <p className="text-lg font-bold text-gray-800">₹{product.price}</p>
                 <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                  product.status === 'Active' ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                  product.stock > 0 ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
                 }`}>
-                  {product.status}
+                  {product.stock > 0 ? 'Active' : 'Out of Stock'}
                 </span>
               </div>
 
@@ -179,7 +235,7 @@ const Products = () => {
               </div>
             </div>
           </div>
-        ))}
+        )})}
       </div>
 
       {/* No Results */}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { FaTimes, FaSave, FaBook, FaShoppingBag, FaPaintBrush, FaClipboard } from 'react-icons/fa';
+import { toastUtils } from '../utils/toast';
 
 const CategoryModal = ({ isOpen, onClose, onSave, category, mode = 'add' }) => {
   const [formData, setFormData] = useState({
@@ -43,10 +44,23 @@ const CategoryModal = ({ isOpen, onClose, onSave, category, mode = 'add' }) => {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onSave({ ...formData, id: category?.id || Date.now(), products: category?.products || 0 });
-    onClose();
+    
+    try {
+      onSave({ ...formData, id: category?.id || Date.now(), products: category?.products || 0 });
+      
+      if (mode === 'add') {
+        toastUtils.categoryAdded();
+      } else {
+        toastUtils.categoryUpdated();
+      }
+      
+      onClose();
+    } catch (err) {
+      console.error('Error saving category:', err);
+      toastUtils.error(err.response?.data?.message || 'Failed to save category');
+    }
   };
 
   if (!isOpen) return null;

@@ -3,11 +3,20 @@ import { useState } from 'react';
 import { useCart } from '../context/CartContext';
 import QuickViewModal from './QuickViewModal';
 import ImageWithSkeleton from './ImageWithSkeleton';
+import { toastUtils } from '../utils/toast';
+
+const DEFAULT_IMAGE_PLACEHOLDER = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgdmlld0JveD0iMCAwIDUwIDUwIj48cmVjdCB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIGZpbGw9IiNFNUU3RUIiLz48dGV4dCB4PSIyNSIgeT0iMjgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgSGVsdmV0aWNhLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmaWxsPSIjOThBMzVBIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbmFzZT0ibWlkZGxlIj5JTUw8L3RleHQ+PC9zdmc+';
 
 const ProductCard = ({ product, colorScheme = 'blue' }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [isQuickViewOpen, setIsQuickViewOpen] = useState(false);
   const { addToCart } = useCart();
+
+  const productImage =
+    product.images?.[0] || product.image || DEFAULT_IMAGE_PLACEHOLDER;
+
+  const categoryLabel =
+    product.category?.name || product.category || product.level || product.type || 'Product';
 
   const colorClasses = {
     blue: {
@@ -39,7 +48,12 @@ const ProductCard = ({ product, colorScheme = 'blue' }) => {
   const colors = colorClasses[colorScheme];
 
   const handleAddToCart = () => {
-    addToCart(product);
+    try {
+      addToCart(product);
+      toastUtils.addedToCart();
+    } catch (err) {
+      toastUtils.error('Failed to add to cart');
+    }
   };
 
   return (
@@ -51,7 +65,7 @@ const ProductCard = ({ product, colorScheme = 'blue' }) => {
       >
         <div className="relative h-72 overflow-hidden bg-gray-100">
           <ImageWithSkeleton
-            src={product.image}
+            src={productImage}
             alt={product.name}
             className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-700"
             skeletonClassName="w-full h-72"
@@ -61,7 +75,7 @@ const ProductCard = ({ product, colorScheme = 'blue' }) => {
           }`}></div>
           
           <div className={`absolute top-4 left-4 ${colors.badge} text-white px-3 py-1 rounded-full text-sm font-semibold`}>
-            {product.category || product.level || product.type}
+            {categoryLabel}
           </div>
 
           <button className="absolute top-4 right-4 w-10 h-10 bg-white rounded-full flex items-center justify-center shadow-lg hover:bg-red-500 hover:text-white transition-all duration-300 transform hover:scale-110">
@@ -85,12 +99,12 @@ const ProductCard = ({ product, colorScheme = 'blue' }) => {
                 <FaStar
                   key={i}
                   className={`text-sm ${
-                    i < Math.floor(product.rating) ? 'text-yellow-400' : 'text-gray-300'
+                    i < Math.floor(product.rating || 0) ? 'text-yellow-400' : 'text-gray-300'
                   }`}
                 />
               ))}
             </div>
-            <span className="text-sm text-gray-600">({product.reviews})</span>
+            <span className="text-sm text-gray-600">({product.reviews || 0})</span>
           </div>
 
           <h3 className={`text-lg font-bold mb-2 text-gray-800 ${colors.hover} transition-colors line-clamp-2`}>

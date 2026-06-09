@@ -1,20 +1,38 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FaPlus, FaEdit, FaTrash, FaBook, FaShoppingBag, FaPaintBrush, FaClipboard } from 'react-icons/fa';
 import CategoryModal from '../components/CategoryModal';
 import DeleteConfirmModal from '../components/DeleteConfirmModal';
+import { getCategories, createCategory, updateCategory, deleteCategory } from '../api/categoryApi';
+import { toastUtils } from '../utils/toast';
 
 const Categories = () => {
+  const [categories, setCategories] = useState([]);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [modalMode, setModalMode] = useState('add');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  const [categories, setCategories] = useState([
-    { id: 1, name: 'Books', products: 45, icon: 'FaBook', color: 'blue', description: 'Textbooks, notebooks, and reference materials' },
-    { id: 2, name: 'Study Materials', products: 32, icon: 'FaClipboard', color: 'green', description: 'Study guides and exam preparation materials' },
-    { id: 3, name: 'Art & Supplies', products: 28, icon: 'FaPaintBrush', color: 'purple', description: 'Art supplies and stationery items' },
-    { id: 4, name: 'Bags & Accessories', products: 19, icon: 'FaShoppingBag', color: 'orange', description: 'School bags and accessories' },
-  ]);
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const fetchCategories = async () => {
+    try {
+      setLoading(true);
+      const { data } = await getCategories();
+      setCategories(data);
+      setError(null);
+    } catch (err) {
+      console.error('Error fetching categories:', err);
+      const errorMsg = err.response?.data?.message || 'Unable to load categories';
+      setError(errorMsg);
+      toastUtils.error(errorMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getIconComponent = (iconName) => {
     switch (iconName) {
@@ -43,19 +61,54 @@ const Categories = () => {
     setShowDeleteModal(true);
   };
 
-  const handleSaveCategory = (categoryData) => {
-    if (modalMode === 'add') {
-      setCategories([...categories, categoryData]);
-    } else {
-      setCategories(categories.map(c => c.id === categoryData.id ? categoryData : c));
+  const handleSaveCategory = async (categoryData) => {
+    try {
+      if (modalMode === 'add') {
+        const { data } = await createCategory(categoryData);
+        setCategories((prev) => [...prev, data]);
+        toastUtils.categoryAdded();
+      } else {
+        const { data } = await updateCategory(categoryData._id, categoryData);
+        setCategories((prev) => prev.map((c) => (c._id === data._id ? data : c)));
+        toastUtils.categoryUpdated();
+      }
+      setShowCategoryModal(false);
+      setSelectedCategory(null);
+      setError(null);
+    } catch (err) {
+      console.error('Error saving category:', err);
+      const errorMsg = err.response?.data?.message || 'Unable to save category';
+      setError(errorMsg);
+      toastUtils.error(errorMsg);
     }
   };
 
-  const handleConfirmDelete = () => {
-    setCategories(categories.filter(c => c.id !== selectedCategory.id));
-    setShowDeleteModal(false);
-    setSelectedCategory(null);
+  const handleConfirmDelete = async () => {
+    try {
+      await deleteCategory(selectedCategory._id);
+      setCategories((prev) => prev.filter((c) => c._id !== selectedCategory._id));
+      setShowDeleteModal(false);
+      setSelectedCategory(null);
+      setError(null);
+      toastUtils.categoryDeleted();
+    } catch (err) {
+      console.error('Error deleting category:', err);
+      const errorMsg = err.response?.data?.message || 'Unable to delete category';
+      setError(errorMsg);
+      toastUtils.error(errorMsg);
+    }
   };
+
+  if (loading) {
+    return (
+      <div className="p-6 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="text-gray-600 mt-4">Loading categories...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 bg-gray-50 min-h-screen">
@@ -64,7 +117,7 @@ const Categories = () => {
           <h1 className="text-3xl font-bold text-gray-800">Categories</h1>
           <p className="text-gray-600 mt-1">Manage product categories</p>
         </div>
-        <button 
+        <button
           onClick={handleAddCategory}
           className="bg-blue-600 text-white px-6 py-3 rounded-lg font-semibold hover:bg-blue-700 transition flex items-center gap-2 shadow-lg"
         >
@@ -72,25 +125,30 @@ const Categories = () => {
         </button>
       </div>
 
+      {error && (
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
+          {error}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {categories.map(category => {
+        {categories.map((category) => {
           const IconComponent = getIconComponent(category.icon);
           return (
-            <div key={category.id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition p-6">
-              <div className={`w-16 h-16 bg-${category.color}-100 rounded-full flex items-center justify-center mb-4`}>
+            <div key={category._id} className="bg-white rounded-xl shadow-md hover:shadow-xl transition p-6">
+              <div className={`w-16 h-16 rounded-full flex items-center justify-center mb-4`} style={{ backgroundColor: category.color === 'blue' ? '#DBEAFE' : category.color === 'green' ? '#DCFCE7' : category.color === 'purple' ? '#EDE9FE' : category.color === 'FFEDD5' }}>
                 <IconComponent className="text-3xl" style={{ color: category.color === 'blue' ? '#3B82F6' : category.color === 'green' ? '#10B981' : category.color === 'purple' ? '#8B5CF6' : '#F59E0B' }} />
               </div>
               <h3 className="text-xl font-bold text-gray-800 mb-2">{category.name}</h3>
-              <p className="text-gray-600 mb-2 text-sm">{category.description}</p>
-              <p className="text-gray-600 mb-4">{category.products} Products</p>
+              <p className="text-gray-600 mb-4 text-sm">{category.description || 'No description available'}</p>
               <div className="flex gap-2">
-                <button 
+                <button
                   onClick={() => handleEditCategory(category)}
                   className="flex-1 bg-blue-50 text-blue-600 py-2 rounded-lg hover:bg-blue-100 transition flex items-center justify-center gap-2 text-sm font-semibold"
                 >
                   <FaEdit /> Edit
                 </button>
-                <button 
+                <button
                   onClick={() => handleDeleteClick(category)}
                   className="flex-1 bg-red-50 text-red-600 py-2 rounded-lg hover:bg-red-100 transition flex items-center justify-center gap-2 text-sm font-semibold"
                 >
@@ -102,7 +160,6 @@ const Categories = () => {
         })}
       </div>
 
-      {/* Modals */}
       <CategoryModal
         isOpen={showCategoryModal}
         onClose={() => setShowCategoryModal(false)}

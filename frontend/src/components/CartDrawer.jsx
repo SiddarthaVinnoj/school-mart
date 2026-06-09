@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import ImageWithSkeleton from './ImageWithSkeleton';
 
+const DEFAULT_IMAGE_PLACEHOLDER = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI1MCIgaGVpZ2h0PSI1MCIgdmlld0JveD0iMCAwIDUwIDUwIj48cmVjdCB3aWR0aD0iNTAiIGhlaWdodD0iNTAiIGZpbGw9IiNFNUU3RUIiLz48dGV4dCB4PSIyNSIgeT0iMjgiIGZvbnQtZmFtaWx5PSJBcmlhbCwgSGVsdmV0aWNhLCBzYW5zLXNlcmlmIiBmb250LXNpemU9IjEyIiBmaWxsPSIjOThBMzVBIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBkb21pbmFudC1iYXNlbmVzPSJtaWRkbGUiPklNTTwvdGV4dD48L3N2Zz4=';
+
 const CartDrawer = () => {
   const { cartItems, removeFromCart, updateQuantity, getCartTotal, isCartOpen, setIsCartOpen } = useCart();
 
@@ -43,41 +45,52 @@ const CartDrawer = () => {
             </div>
           ) : (
             <div className="space-y-4">
-              {cartItems.map((item) => (
-                <div key={item.id} className="flex space-x-4 bg-gray-50 p-4 rounded-lg">
-                  <ImageWithSkeleton 
-                    src={item.image} 
-                    alt={item.name} 
-                    className="w-20 h-20 object-cover rounded-lg"
-                    skeletonClassName="w-20 h-20 rounded-lg"
-                  />
-                  <div className="flex-1">
-                    <h4 className="font-semibold text-gray-800 mb-1 text-sm">{item.name}</h4>
-                    <p className="text-blue-600 font-bold">₹{item.price}</p>
-                    <div className="flex items-center space-x-2 mt-2">
-                      <button 
-                        onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                        className="p-1 bg-gray-200 hover:bg-gray-300 rounded transition-colors"
-                      >
-                        <FaMinus className="text-xs" />
-                      </button>
-                      <span className="font-medium w-8 text-center">{item.quantity}</span>
-                      <button 
-                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                        className="p-1 bg-gray-200 hover:bg-gray-300 rounded transition-colors"
-                      >
-                        <FaPlus className="text-xs" />
-                      </button>
+              {cartItems.map((item) => {
+                const imageSrc =
+                  item.product?.images?.[0] ||
+                  item.product?.image ||
+                  item.images?.[0] ||
+                  item.image ||
+                  DEFAULT_IMAGE_PLACEHOLDER;
+                const title = item.product?.name || item.name || 'Product';
+                const price = item.product?.price || item.price || 0;
+
+                return (
+                  <div key={item._id || item.id} className="flex space-x-4 bg-gray-50 p-4 rounded-lg">
+                    <ImageWithSkeleton 
+                      src={imageSrc} 
+                      alt={title} 
+                      wrapperClassName="w-20 h-20 rounded-lg"
+                      className="object-cover"
+                      skeletonClassName="w-20 h-20 rounded-lg"
+                    />
+                    <div className="flex-1">
+                      <h4 className="font-semibold text-gray-800 mb-1 text-sm">{title}</h4>
+                      <p className="text-blue-600 font-bold">₹{price}</p>
+                      <div className="flex items-center space-x-2 mt-2">
+                        <button 
+                          onClick={() => updateQuantity(item._id || item.id, item.quantity - 1)}
+                          className="p-1 bg-gray-200 hover:bg-gray-300 rounded transition-colors"
+                        >
+                          <FaMinus className="text-xs" />
+                        </button>
+                        <span className="font-medium w-8 text-center">{item.quantity}</span>
+                        <button 
+                          onClick={() => updateQuantity(item._id || item.id, item.quantity + 1)}
+                          className="p-1 bg-gray-200 hover:bg-gray-300 rounded transition-colors"
+                        >
+                          <FaPlus className="text-xs" />
+                        </button>
+                      </div>
                     </div>
+                    <button
+                      onClick={() => removeFromCart(item._id || item.id)}
+                      className="text-red-500 hover:text-red-700 transition-colors"
+                    >
+                      <FaTrash />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => removeFromCart(item.id)}
-                    className="text-red-500 hover:text-red-700 transition-colors"
-                  >
-                    <FaTrash />
-                  </button>
-                </div>
-              ))}
+              )})}
             </div>
           )}
         </div>

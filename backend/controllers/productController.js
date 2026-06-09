@@ -5,8 +5,21 @@ exports.createProduct = async (
   res
 ) => {
   try {
-    const product =
-      await Product.create(req.body);
+    const { name, description, category, price, discountPrice, stock, featured } = req.body;
+    
+    // Get uploaded image URLs from Cloudinary
+    const images = req.files ? req.files.map(file => file.path) : [];
+
+    const product = await Product.create({
+      name,
+      description,
+      category,
+      price,
+      discountPrice: discountPrice || 0,
+      stock: stock || 0,
+      images,
+      featured: featured || false,
+    });
 
     res.status(201).json(product);
   } catch (error) {
@@ -63,14 +76,38 @@ exports.updateProduct = async (
   res
 ) => {
   try {
-    const product =
-      await Product.findByIdAndUpdate(
-        req.params.id,
-        req.body,
-        {
-          new: true,
-        }
-      );
+    const { name, description, category, price, discountPrice, stock, featured } = req.body;
+    
+    // Get existing product
+    let product = await Product.findById(req.params.id);
+    
+    if (!product) {
+      return res.status(404).json({
+        message: "Product not found",
+      });
+    }
+
+    // Handle new images if uploaded
+    let images = product.images;
+    if (req.files && req.files.length > 0) {
+      images = req.files.map(file => file.path);
+    }
+
+    // Update product with new data
+    product = await Product.findByIdAndUpdate(
+      req.params.id,
+      {
+        name: name || product.name,
+        description: description || product.description,
+        category: category || product.category,
+        price: price !== undefined ? price : product.price,
+        discountPrice: discountPrice !== undefined ? discountPrice : product.discountPrice,
+        stock: stock !== undefined ? stock : product.stock,
+        images,
+        featured: featured !== undefined ? featured : product.featured,
+      },
+      { new: true }
+    );
 
     res.json(product);
   } catch (error) {

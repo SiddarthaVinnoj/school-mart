@@ -1,51 +1,71 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import { loginAdmin } from '../api/authApi';
 
-const AuthContext = createContext();
+const AuthContext = createContext({
+  isAuthenticated: false,
+  user: null,
+  login: async () => ({}),
+  logout: () => {},
+  isLoading: true,
+});
 
 export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const storedAuth = localStorage.getItem('adminAuth');
-    if (storedAuth) {
-      const authData = JSON.parse(storedAuth);
-      setIsAuthenticated(true);
-      setUser(authData.user);
-    }
+    // Clear any previously persisted admin session on page load so login is always required.
+    localStorage.removeItem('adminAuth');
+    localStorage.removeItem('token');
+    setIsAuthenticated(false);
+    setUser(null);
+    setIsLoading(false);
   }, []);
 
-  const login = (email, password) => {
-    // Dummy credentials
-    const validCredentials = [
-      { email: 'admin@schoolmart.com', password: 'admin123', name: 'Admin User', role: 'Super Admin' },
-      { email: 'manager@schoolmart.com', password: 'manager123', name: 'Manager User', role: 'Manager' }
-    ];
-
-    const user = validCredentials.find(
-      cred => cred.email === email && cred.password === password
-    );
-
-    if (user) {
-      const userData = { email: user.email, name: user.name, role: user.role };
+  const login = async (email, password) => {
+    try {
+      console.log('Attempting login with:', email);
+      const { data } = await loginAdmin({ email, password });
+      console.log('Login response:', data);
+      
+      const userData = data.user;
+      const token = data.token;
       setIsAuthenticated(true);
       setUser(userData);
-      localStorage.setItem('adminAuth', JSON.stringify({ user: userData }));
+      localStorage.setItem('adminAuth', JSON.stringify({ user: userData, token }));
+      localStorage.setItem('token', token);
       return { success: true };
+    } catch (error) {
+      console.error('Login error:', error);
+      
+      // Handle different error types
+      let errorMessage = 'Invalid credentials';
+      
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (error.message) {
+        errorMessage = error.message;
+      }
+      
+      return {
+        success: false,
+        message: errorMessage,
+      };
     }
-    return { success: false, message: 'Invalid credentials' };
   };
 
   const logout = () => {
     setIsAuthenticated(false);
     setUser(null);
     localStorage.removeItem('adminAuth');
+    localStorage.removeItem('token');
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, login, logout }}>
+    <AuthContext.Provider value={{ isAuthenticated, user, login, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

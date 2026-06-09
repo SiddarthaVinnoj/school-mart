@@ -1,75 +1,96 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { loginUser } from "../api/authApi";
 import { useAuth } from "../context/AuthContext";
+import { toastUtils } from "../utils/toast";
 
 const Login = () => {
   const navigate = useNavigate();
-
   const { login } = useAuth();
 
-  const [email, setEmail] =
-    useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const [password, setPassword] =
-    useState("");
-
-  const submitHandler = async (
-    e
-  ) => {
+  const submitHandler = async (e) => {
     e.preventDefault();
+    setLoading(true);
 
     try {
-      const { data } =
-        await loginUser({
-          email,
-          password,
-        });
+      const { data } = await loginUser({
+        email,
+        password,
+      });
 
       login(data);
-
+      toastUtils.loginSuccess();
       navigate("/");
     } catch (error) {
-      alert(
-        error.response?.data
-          ?.message ||
-          "Login failed"
+      toastUtils.error(
+        error.response?.data?.message ||
+          "Login failed. Please try again."
       );
+    } finally {
+      setLoading(false);
     }
   };
 
   return (
-    <div className="max-w-md mx-auto py-10">
-      <form
-        onSubmit={submitHandler}
-      >
-        <input
-          className="border p-2 w-full mb-3"
-          placeholder="Email"
-          value={email}
-          onChange={(e) =>
-            setEmail(
-              e.target.value
-            )
-          }
-        />
+    <div className="min-h-[80vh] flex items-center justify-center px-4">
+      <div className="w-full max-w-md bg-white shadow-lg rounded-2xl p-8">
+        <h1 className="text-3xl font-bold text-center mb-2">
+          Welcome Back
+        </h1>
 
-        <input
-          type="password"
-          className="border p-2 w-full mb-3"
-          placeholder="Password"
-          value={password}
-          onChange={(e) =>
-            setPassword(
-              e.target.value
-            )
-          }
-        />
+        <p className="text-center text-gray-500 mb-6">
+          Login to your SchoolMart account
+        </p>
 
-        <button className="bg-blue-600 text-white px-5 py-2 rounded">
-          Login
-        </button>
-      </form>
+        <form onSubmit={submitHandler} className="space-y-4">
+          <input
+            type="email"
+            placeholder="Email Address"
+            className="w-full border p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300"
+            value={email}
+            onChange={(e) =>
+              setEmail(e.target.value)
+            }
+            required
+          />
+
+          <input
+            type="password"
+            placeholder="Password"
+            className="w-full border p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-300"
+            value={password}
+            onChange={(e) =>
+              setPassword(e.target.value)
+            }
+            required
+          />
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            {loading ? "Logging in..." : "Login"}
+          </button>
+        </form>
+
+        {/* Signup Link */}
+        <div className="mt-6 text-center">
+          <p className="text-gray-600">
+            Don't have an account?{" "}
+            <Link
+              to="/register"
+              className="text-blue-600 font-semibold hover:underline"
+            >
+              Sign Up
+            </Link>
+          </p>
+        </div>
+      </div>
     </div>
   );
 };

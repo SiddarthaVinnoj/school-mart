@@ -11,6 +11,7 @@ import {
   removeFromCartApi,
   clearCartApi,
 } from "../api/cartApi";
+import { toastUtils } from "../utils/toast";
 
 const CartContext =
   createContext();
@@ -27,60 +28,116 @@ export const CartProvider = ({
   const [isCartOpen, setIsCartOpen] =
     useState(false);
 
+  const [isLoadingCart, setIsLoadingCart] =
+    useState(false);
+
   const loadCart = async () => {
     try {
-      const { data } =
-        await getCart();
+      const token = localStorage.getItem("token");
+      if (!token) {
+        setCartItems([]);
+        return;
+      }
 
-      setCartItems(
-        data?.items || []
-      );
+      setIsLoadingCart(true);
+      const { data } = await getCart();
+      
+      if (data?.items) {
+        setCartItems(data.items);
+      } else {
+        setCartItems([]);
+      }
     } catch (error) {
-      console.log(error);
+      console.log('Error loading cart from backend:', error);
+      setCartItems([]);
+    } finally {
+      setIsLoadingCart(false);
     }
   };
 
+  // Load cart when component mounts or when token changes
   useEffect(() => {
-    if (
-      localStorage.getItem("token")
-    ) {
+    loadCart();
+    
+    // Listen for cart events (reset on logout, update on login)
+    const handleCartReset = () => {
+      setCartItems([]);
+    };
+    
+    const handleCartUpdate = () => {
       loadCart();
-    }
+    };
+    
+    window.addEventListener('cartReset', handleCartReset);
+    window.addEventListener('cartUpdate', handleCartUpdate);
+    return () => {
+      window.removeEventListener('cartReset', handleCartReset);
+      window.removeEventListener('cartUpdate', handleCartUpdate);
+    };
   }, []);
 
   const addToCart = async (
     product
   ) => {
-    await addToCartApi({
-      productId: product._id,
-      quantity: 1,
-    });
+    try {
+      await addToCartApi({
+        productId: product._id,
+        quantity: 1,
+      });
 
-    await loadCart();
-
-    setIsCartOpen(true);
+      await loadCart();
+      toastUtils.addedToCart();
+      setIsCartOpen(true);
+    } catch (error) {
+      console.log('Add to cart error:', error);
+      toastUtils.error('Failed to add product to cart');
+    }
   };
 
   const removeFromCart =
     async (productId) => {
-      await removeFromCartApi(
-        productId
-      );
+      try {
+        await removeFromCartApi(
+          productId
+        );
 
-      await loadCart();
+        await loadCart();
+        toastUtils.removedFromCart();
+      } catch (error) {
+        console.log('Remove from cart error:', error);
+        toastUtils.error('Failed to remove item from cart');
+      }
     };
 
-  const clearCart = async () => {
-    await clearCartApi();
+  const updateQuantity = (productId, quantity) => {
+    if (quantity < 1) return;
+    
+    // Update local state
+    setCartItems(prevItems =>
+      prevItems.map(item =>
+        item._id === productId || item.id === productId 
+          ? { ...item, quantity } 
+          : item
+      )
+    );
+  };
 
-    await loadCart();
+  const clearCart = async () => {
+    try {
+      await clearCartApi();
+      await loadCart();
+      toastUtils.cartCleared();
+    } catch (error) {
+      console.log('Clear cart error:', error);
+      toastUtils.error('Failed to clear cart');
+    }
   };
 
   const getCartTotal = () =>
     cartItems.reduce(
       (acc, item) =>
         acc +
-        item.product.price *
+        (item.product?.price || item.price) *
           item.quantity,
       0
     );
@@ -98,11 +155,13 @@ export const CartProvider = ({
         cartItems,
         addToCart,
         removeFromCart,
+        updateQuantity,
         clearCart,
         getCartTotal,
         getCartCount,
         isCartOpen,
         setIsCartOpen,
+        isLoadingCart,
       }}
     >
       {children}

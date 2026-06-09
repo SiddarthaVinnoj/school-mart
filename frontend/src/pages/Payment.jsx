@@ -1,44 +1,95 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { FaCreditCard, FaUniversity, FaWallet, FaQrcode, FaLock } from 'react-icons/fa';
 import { useCart } from '../context/CartContext';
+import { createOrder } from '../api/orderApi';
+import { getPaymentMethods } from '../api/paymentApi';
+
+const iconMap = {
+  card: FaCreditCard,
+  upi: FaQrcode,
+  netbanking: FaUniversity,
+  wallet: FaWallet,
+};
 
 const Payment = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { clearCart } = useCart();
-  const [selectedMethod, setSelectedMethod] = useState('card');
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [selectedMethod, setSelectedMethod] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [loadingMethods, setLoadingMethods] = useState(true);
+  const [error, setError] = useState(null);
 
   const { formData, total } = location.state || {};
 
-  if (!formData || !total) {
-    navigate('/checkout');
-    return null;
-  }
+  useEffect(() => {
+    if (!formData || total == null) {
+      navigate('/checkout');
+      return;
+    }
 
-  const paymentMethods = [
-    { id: 'card', name: 'Credit/Debit Card', icon: FaCreditCard, color: 'blue' },
-    { id: 'upi', name: 'UPI', icon: FaQrcode, color: 'green' },
-    { id: 'netbanking', name: 'Net Banking', icon: FaUniversity, color: 'purple' },
-    { id: 'wallet', name: 'Wallet', icon: FaWallet, color: 'orange' },
-  ];
+    const fetchMethods = async () => {
+      try {
+        setLoadingMethods(true);
+        const { data } = await getPaymentMethods();
+        setPaymentMethods(data);
+        setSelectedMethod(data[0]?.id || '');
+        setError(null);
+      } catch (err) {
+        console.error('Unable to load payment methods', err);
+        setError('Unable to load payment methods.');
+      } finally {
+        setLoadingMethods(false);
+      }
+    };
 
-  const handlePayment = (e) => {
+    fetchMethods();
+  }, [formData, total, navigate]);
+
+  const handlePayment = async (e) => {
     e.preventDefault();
+    if (!selectedMethod) return;
+
     setIsProcessing(true);
 
-    setTimeout(() => {
-      clearCart();
-      navigate('/order-success', { 
-        state: { 
-          orderId: 'ORD' + Date.now(),
-          total,
-          formData 
-        } 
+    try {
+      const { data } = await createOrder({
+        shippingAddress: {
+          fullName: formData.fullName,
+          phone: formData.phone,
+          address: formData.address,
+          city: formData.city,
+          state: formData.state,
+          pincode: formData.pincode,
+        },
+        paymentMethod: selectedMethod,
       });
-    }, 2000);
+
+      await clearCart();
+
+      navigate('/order-success', {
+        state: {
+          orderId: data._id,
+          total,
+          formData,
+        },
+      });
+    } catch (err) {
+      console.error('Payment failed', err);
+      setError(
+        err.response?.data?.message ||
+          'Payment failed. Please try again.'
+      );
+    } finally {
+      setIsProcessing(false);
+    }
   };
+
+  if (!formData || total == null) {
+    return null;
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-12">
@@ -51,34 +102,44 @@ const Payment = () => {
         </div>
 
         <div className="grid lg:grid-cols-3 gap-8">
-          {/* Payment Methods */}
           <div className="lg:col-span-2">
             <div className="bg-white rounded-2xl shadow-lg p-8">
               <h2 className="text-2xl font-bold mb-6">Select Payment Method</h2>
-              
-              <div className="grid grid-cols-2 gap-4 mb-8">
-                {paymentMethods.map((method) => {
-                  const Icon = method.icon;
-                  return (
-                    <button
-                      key={method.id}
-                      onClick={() => setSelectedMethod(method.id)}
-                      className={`p-6 border-2 rounded-xl transition-all duration-300 ${
-                        selectedMethod === method.id
-                          ? `border-${method.color}-600 bg-${method.color}-50`
-                          : 'border-gray-200 hover:border-gray-300'
-                      }`}
-                    >
-                      <Icon className={`text-4xl mx-auto mb-3 ${
-                        selectedMethod === method.id ? `text-${method.color}-600` : 'text-gray-400'
-                      }`} />
-                      <p className="font-semibold text-gray-800">{method.name}</p>
-                    </button>
-                  );
-                })}
-              </div>
 
-              {/* Payment Form */}
+              {loadingMethods ? (
+                <div className="text-center py-12 text-gray-600">Loading payment methods...</div>
+              ) : error ? (
+                <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
+                  {error}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-4 mb-8">
+                  {paymentMethods.map((method) => {
+                    const Icon = iconMap[method.id] || FaCreditCard;
+                    return (
+                      <button
+                        key={method.id}
+                        type="button"
+                        onClick={() => setSelectedMethod(method.id)}
+                        className={`p-6 border-2 rounded-xl transition-all duration-300 text-left ${
+                          selectedMethod === method.id
+                            ? 'border-blue-600 bg-blue-50'
+                            : 'border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-3">
+                          <div>
+                            <h3 className="text-lg font-semibold text-gray-900">{method.name}</h3>
+                            <p className="text-sm text-gray-500">{method.description}</p>
+                          </div>
+                          <Icon className="text-3xl text-blue-600" />
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <form onSubmit={handlePayment} className="space-y-6">
                 {selectedMethod === 'card' && (
                   <>
@@ -172,9 +233,11 @@ const Payment = () => {
 
                 <button
                   type="submit"
-                  disabled={isProcessing}
+                  disabled={isProcessing || !selectedMethod}
                   className={`w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white py-4 rounded-xl font-semibold hover:shadow-xl transform hover:scale-105 transition-all duration-300 flex items-center justify-center space-x-2 ${
-                    isProcessing ? 'opacity-50 cursor-not-allowed' : ''
+                    isProcessing || !selectedMethod
+                      ? 'opacity-50 cursor-not-allowed'
+                      : ''
                   }`}
                 >
                   <FaLock />
@@ -189,7 +252,6 @@ const Payment = () => {
             </div>
           </div>
 
-          {/* Order Summary */}
           <div className="lg:col-span-1">
             <div className="bg-white rounded-2xl shadow-lg p-6 sticky top-24">
               <h3 className="text-xl font-bold mb-4">Order Summary</h3>

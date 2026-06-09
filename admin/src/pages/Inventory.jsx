@@ -1,33 +1,90 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { FaExclamationTriangle, FaCheckCircle, FaBoxOpen } from 'react-icons/fa';
+import { getProducts } from '../api/productApi';
+import { toastUtils } from '../utils/toast';
 
 const Inventory = () => {
-  const inventory = [
-    { id: 1, product: 'Mathematics Textbook', sku: 'MTH-001', stock: 45, reorderLevel: 20, status: 'In Stock' },
-    { id: 2, product: 'Premium School Bag', sku: 'BAG-001', stock: 23, reorderLevel: 15, status: 'In Stock' },
-    { id: 3, product: 'Art Supplies Kit', sku: 'ART-001', stock: 12, reorderLevel: 20, status: 'Low Stock' },
-    { id: 4, product: 'Science Study Guide', sku: 'SCI-001', stock: 0, reorderLevel: 10, status: 'Out of Stock' },
-    { id: 5, product: 'Geometry Box Set', sku: 'GEO-001', stock: 67, reorderLevel: 25, status: 'In Stock' },
-    { id: 6, product: 'English Grammar Book', sku: 'ENG-001', stock: 8, reorderLevel: 15, status: 'Low Stock' },
-  ];
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    fetchProducts();
+  }, []);
+
+  const fetchProducts = async () => {
+    try {
+      setLoading(true);
+      const { data } = await getProducts();
+      setProducts(data);
+      setError(null);
+    } catch (err) {
+      console.error('Error loading inventory:', err);
+      const errorMsg = err.response?.data?.message || 'Unable to load inventory data.';
+      setError(errorMsg);
+      toastUtils.error(errorMsg);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const getStatusIcon = (status) => {
     switch (status) {
-      case 'In Stock': return <FaCheckCircle className="text-green-600" />;
-      case 'Low Stock': return <FaExclamationTriangle className="text-yellow-600" />;
-      case 'Out of Stock': return <FaBoxOpen className="text-red-600" />;
-      default: return null;
+      case 'In Stock':
+        return <FaCheckCircle className="text-green-600" />;
+      case 'Low Stock':
+        return <FaExclamationTriangle className="text-yellow-600" />;
+      case 'Out of Stock':
+        return <FaBoxOpen className="text-red-600" />;
+      default:
+        return null;
     }
   };
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'In Stock': return 'bg-green-100 text-green-800';
-      case 'Low Stock': return 'bg-yellow-100 text-yellow-800';
-      case 'Out of Stock': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'In Stock':
+        return 'bg-green-100 text-green-800';
+      case 'Low Stock':
+        return 'bg-yellow-100 text-yellow-800';
+      case 'Out of Stock':
+        return 'bg-red-100 text-red-800';
+      default:
+        return 'bg-gray-100 text-gray-800';
     }
   };
+
+  const inventory = products.map((product) => {
+    const status = product.stock > 10 ? 'In Stock' : product.stock > 0 ? 'Low Stock' : 'Out of Stock';
+    return {
+      id: product._id,
+      product: product.name,
+      stock: product.stock,
+      reorderLevel: 10,
+      status,
+    };
+  });
+
+  if (loading) {
+    return (
+      <div className="p-6 bg-gray-50 min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto"></div>
+          <p className="text-gray-600 mt-4">Loading inventory...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-6 bg-gray-50 min-h-screen">
+        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
+          {error}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-6 bg-gray-50 min-h-screen">
@@ -36,14 +93,13 @@ const Inventory = () => {
         <p className="text-gray-600 mt-1">Monitor stock levels and reorder points</p>
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
         <div className="bg-white rounded-xl shadow-md p-6">
           <div className="flex items-center gap-3">
             <FaCheckCircle className="text-3xl text-green-600" />
             <div>
               <p className="text-gray-600 text-sm">In Stock</p>
-              <p className="text-2xl font-bold text-gray-800">{inventory.filter(i => i.status === 'In Stock').length}</p>
+              <p className="text-2xl font-bold text-gray-800">{inventory.filter((i) => i.status === 'In Stock').length}</p>
             </div>
           </div>
         </div>
@@ -52,7 +108,7 @@ const Inventory = () => {
             <FaExclamationTriangle className="text-3xl text-yellow-600" />
             <div>
               <p className="text-gray-600 text-sm">Low Stock</p>
-              <p className="text-2xl font-bold text-gray-800">{inventory.filter(i => i.status === 'Low Stock').length}</p>
+              <p className="text-2xl font-bold text-gray-800">{inventory.filter((i) => i.status === 'Low Stock').length}</p>
             </div>
           </div>
         </div>
@@ -61,20 +117,18 @@ const Inventory = () => {
             <FaBoxOpen className="text-3xl text-red-600" />
             <div>
               <p className="text-gray-600 text-sm">Out of Stock</p>
-              <p className="text-2xl font-bold text-gray-800">{inventory.filter(i => i.status === 'Out of Stock').length}</p>
+              <p className="text-2xl font-bold text-gray-800">{inventory.filter((i) => i.status === 'Out of Stock').length}</p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Inventory Table */}
       <div className="bg-white rounded-xl shadow-md overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="text-left py-4 px-4 text-sm font-semibold text-gray-600">Product</th>
-                <th className="text-left py-4 px-4 text-sm font-semibold text-gray-600">SKU</th>
                 <th className="text-left py-4 px-4 text-sm font-semibold text-gray-600">Current Stock</th>
                 <th className="text-left py-4 px-4 text-sm font-semibold text-gray-600">Reorder Level</th>
                 <th className="text-left py-4 px-4 text-sm font-semibold text-gray-600">Status</th>
@@ -85,7 +139,6 @@ const Inventory = () => {
               {inventory.map((item) => (
                 <tr key={item.id} className="border-b border-gray-100 hover:bg-gray-50 transition">
                   <td className="py-4 px-4 text-sm font-medium text-gray-800">{item.product}</td>
-                  <td className="py-4 px-4 text-sm text-gray-600">{item.sku}</td>
                   <td className="py-4 px-4 text-sm font-semibold text-gray-800">{item.stock}</td>
                   <td className="py-4 px-4 text-sm text-gray-600">{item.reorderLevel}</td>
                   <td className="py-4 px-4">
